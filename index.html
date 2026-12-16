@@ -21,6 +21,8 @@
   #bar{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:6}
   .btn{pointer-events:auto;cursor:pointer;font:700 13px/1 "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(8,10,14,.72);border:1px solid rgba(255,255,255,.35);padding:14px 16px;border-radius:2px;backdrop-filter:blur(6px);transition:.15s;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
   .btn:hover,.btn:active{background:rgba(255,42,42,.25);border-color:var(--red);box-shadow:0 0 18px rgba(255,42,42,.5)}
+  body.snowy .btn{background:rgba(6,14,26,.9);border-color:rgba(255,255,255,.7);text-shadow:0 1px 3px #000}
+  body.snowy .btn.on{background:rgba(8,40,52,.95);color:#8ff6ff;border-color:#5ff3ff}
   .btn.on{background:rgba(95,243,255,.2);border-color:var(--cyan);color:var(--cyan)}
   .btn.fire{background:rgba(255,42,42,.35);border-color:var(--red)}
   .btn.gift{background:rgba(255,184,28,.25);border-color:var(--amber);color:var(--amber)}
@@ -95,8 +97,7 @@
   <button class="btn fire" id="bFire">&#128165; Open fire</button>
   <button class="btn boost pulse" id="bBoost">&#128640; Boosters</button>
   <button class="btn" id="bStomp">&#129430; Stomp</button>
-  <button class="btn" id="bView">&#8645; Bird's-eye</button>
-  <button class="btn nvb" id="bNV">&#9681; Night vision</button>
+    <button class="btn nvb" id="bNV">&#9681; Night vision</button>
   <button class="btn" id="bScan">&#9678; Scan</button>
   <button class="btn" id="bHoliday">&#10052; Holiday mode</button>
   <button class="btn gift" id="bGift">&#127873; Delivery status</button>
@@ -508,7 +509,7 @@ new GLTFLoader().load('models/rex.glb',g=>{
   const box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
   const k=1/sz.y;m.scale.setScalar(k);
   m.position.set(-c.x*k,-box.min.y*k,-c.z*k);
-  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=THREE.FrontSide;patchScan(o.material);o.frustumCulled=false}});
+  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=THREE.FrontSide;patchScan(o.material);o.frustumCulled=false;{const q=o.material;q.normalScale.set(.45,.45);q.roughness=.6;q.metalness=1;q.envMapIntensity=2.1;q.clearcoat=.5;q.clearcoatRoughness=.32;window.__mats=(window.__mats||[]).concat(q)}}});
   /* find the railgun muzzle: furthest-forward vertex on the upper left, in normalized model space */
   m.updateMatrixWorld(true);let best=null;const vv=new THREE.Vector3();
   m.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){vv.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(vv.y>.6&&vv.x<-.05&&(!best||vv.z>best.z))best={x:vv.x,y:vv.y,z:vv.z}}}});
@@ -676,7 +677,7 @@ function setScan(on){
 let scanT=0;
 
 function setHoliday(on){
-  holiday=on;$('#bFire').innerHTML=on&&modelOn?'&#10052; Snowballs':'&#128165; Open fire';$('#bHoliday').classList.toggle('on',on);if(on)bells();else blip(700,500);setAmbientMode(on);hydraulic(.25);
+  holiday=on;document.body.classList.toggle('snowy',on);$('#bFire').innerHTML=on&&modelOn?'&#10052; Snowballs':'&#128165; Open fire';$('#bHoliday').classList.toggle('on',on);if(on)bells();else blip(700,500);setAmbientMode(on);hydraulic(.25);
   $('#wx').textContent=on?'SNOW':'STORM';
   if(on&&!modelOn){setScan(false);flyT=0;fly=0;burn=0;wasAir=false;thrustStop(true);$('#bBoost').classList.remove('on');$('#bBoost').innerHTML='&#128640; Boosters';document.querySelectorAll('.hot').forEach(h=>h.style.display='none')}
   $('#stat').textContent=on?'HOLIDAY DEPLOY':'ONLINE';
@@ -729,7 +730,6 @@ function boostToggle(){
   },delay);
 }
 function stomp(){if(!online||!modelOn||stompT>=0||flyT)return;initAudio();leaveHoliday();stompT=0;hydraulic(.5);$('#stat').textContent='STOMP';setTimeout(()=>{$('#stat').textContent='ONLINE'},1200)}
-let viewI=0;$('#bView').onclick=()=>{if(!modelOn)return;viewI=(viewI+1)%3;pitchT=[.14,.72,1.3][viewI];spinIdle=0;beep(viewI?520:380,.08,.12)};
 $('#bNV').onclick=()=>{initAudio();nv=!nv;document.body.classList.toggle('nv',nv);$('#bNV').classList.toggle('on',nv);nvSnd(nv);$('#stat').textContent=nv?'NIGHT VISION':(flyT?'AIRBORNE':'ONLINE')};
 $('#bBoost').onclick=boostToggle;$('#bStomp').onclick=stomp;
 document.addEventListener('keydown',e=>{if(e.code==='KeyB')boostToggle();if(e.code==='KeyS')stomp();if(e.code==='KeyL'&&online&&!holiday){initAudio();bolt()}if(e.code==='KeyN')$('#bNV').click()});
