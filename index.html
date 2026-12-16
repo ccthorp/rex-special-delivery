@@ -482,7 +482,7 @@ const mLights=new THREE.Group();scene.add(mLights);
 let rimCg;
 {
   const key=new THREE.DirectionalLight(0xdfe9ff,1.5);key.position.set(3,5,4);mLights.add(key);
-  const rimR=new THREE.PointLight(0xff3020,120,15,2);rimR.position.set(-5,4,-4);mLights.add(rimR);
+  const rimR=new THREE.PointLight(0xffd8c8,60,15,2);rimR.position.set(-5,4,-4);mLights.add(rimR);
   const rimC=new THREE.PointLight(0x40d8ff,80,15,2);rimC.position.set(5,4,-4);mLights.add(rimC);rimCg=rimC;
   mLights.add(new THREE.HemisphereLight(0x8fa6c4,0x10131a,.5));
 }
@@ -504,12 +504,12 @@ function patchScan(mat){
 }
 const GUN_DIR=new THREE.Vector3(0,0,1);
 const MODEL_ANCHORS={gun:new THREE.Vector3(-.56,.99,.28),dome:new THREE.Vector3(.38,.78,-.05),armor:new THREE.Vector3(.08,.58,.12),legs:new THREE.Vector3(-.43,.14,.2)};
-new GLTFLoader().load('models/rex.glb',g=>{
+new GLTFLoader().load(new URLSearchParams(location.search).get('model')==='2'?'models/rex2.glb':'models/rex.glb',g=>{
   const m=g.scene;
   const box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
   const k=1/sz.y;m.scale.setScalar(k);
   m.position.set(-c.x*k,-box.min.y*k,-c.z*k);
-  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=THREE.FrontSide;patchScan(o.material);o.frustumCulled=false;{const q=o.material;q.normalScale.set(.45,.45);q.roughness=.6;q.metalness=1;q.envMapIntensity=2.1;q.clearcoat=.5;q.clearcoatRoughness=.32;window.__mats=(window.__mats||[]).concat(q)}}});
+  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=THREE.FrontSide;patchScan(o.material);o.frustumCulled=false;{const q=o.material;q.normalScale.set(.45,.45);{const m2=new URLSearchParams(location.search).get('model')==='2';q.roughness=m2?.5:.6;q.metalness=1;q.envMapIntensity=m2?1.05:2.1;q.clearcoat=m2?.35:.5;}q.clearcoatRoughness=.32;window.__mats=(window.__mats||[]).concat(q)}}});
   /* find the railgun muzzle: furthest-forward vertex on the upper left, in normalized model space */
   m.updateMatrixWorld(true);let best=null;const vv=new THREE.Vector3();
   m.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){vv.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(vv.y>.6&&vv.x<-.05&&(!best||vv.z>best.z))best={x:vv.x,y:vv.y,z:vv.z}}}});
