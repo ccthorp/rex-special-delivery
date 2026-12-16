@@ -82,7 +82,7 @@
 
 <div class="hud" id="hudTL">UNIT <b>METAL GEAR REX</b><br>CLASS <b>CHOGOKIN</b><br>STATUS <b id="stat" class="blink">STANDBY</b></div>
 <div class="hud" id="hudTR">HANGAR <b>07</b><br>WX <b id="wx">STORM</b><br>LINK <b>SECURE</b></div>
-<div id="hint">Drag to spin Rex &middot; pinch or scroll to zoom</div>
+<div id="hint">Drag to spin Rex &middot; tap him &middot; pinch to zoom</div>
 
 <div id="hotspots"></div>
 <div id="card"><h3 id="cardT"></h3><p id="cardP"></p><div class="x"><button class="btn" id="cardX">CLOSE</button></div></div>
@@ -229,6 +229,17 @@ function thrustStop(quick){
   x.g.gain.cancelScheduledValues(t);x.g.gain.setValueAtTime(.4,t);x.g.gain.exponentialRampToValueAtTime(.0001,t+(quick?.08:1.3));
   setTimeout(()=>{try{x.n.stop();x.o.stop()}catch(e){}},quick?160:1500);
 }
+function growl(){
+  if(!AC||muted)return;const t=AC.currentTime;
+  const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(70,t);o.frequency.linearRampToValueAtTime(48,t+1.1);
+  const lf=AC.createOscillator();lf.frequency.value=26;const lg=AC.createGain();lg.gain.value=9;lf.connect(lg).connect(o.frequency);
+  const mix=AC.createGain();
+  [[420,5],[900,6],[1700,8]].forEach(([fr,q])=>{const b=AC.createBiquadFilter();b.type='bandpass';b.frequency.value=fr;b.Q.value=q;const bg=AC.createGain();bg.gain.value=fr<500?1:.5;o.connect(b).connect(bg).connect(mix)});
+  const g=AC.createGain();env(g,t,.12,.9,1.0);mix.connect(g);out(g,.5);o.start(t);lf.start(t);o.stop(t+1.2);lf.stop(t+1.2);
+  noiseBurst(t,.9,{type:'bandpass',f0:700,f1:250,q:1.5,peak:.35,wet:.4});
+  hydraulic(.3);
+}
+function glitchSnd(){if(!AC||muted)return;for(let i=0;i<7;i++)setTimeout(()=>beep(300+Math.random()*2200,.04,.1),i*55)}
 function thud(p=.8){if(!AC||muted)return;boom(p);hydraulic(.5)}
 /* eerie power-up swell */
 function powerUp(){
@@ -431,7 +442,7 @@ const shadow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(0,0,0,
 
 
 /* ---------- 3D model (replaces the billboard once loaded) ---------- */
-let fly=0,flyT=0,burn=0,wasAir=false,stompT=-1,dustT=-1,liftMax=1,modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1,zoomT=1;
+let kick=0,glitchT=0,fly=0,flyT=0,burn=0,wasAir=false,stompT=-1,dustT=-1,liftMax=1,modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1,zoomT=1;
 const rexM=new THREE.Group();rexM.visible=false;scene.add(rexM);
 const mSpin=new THREE.Group();rexM.add(mSpin);
 const scanU={uAmt:{value:0},uLine:{value:0},uTime:{value:0}};
@@ -532,7 +543,7 @@ canvas.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.
 let downX=0,downY=0,downT=0;
 canvas.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;downT=performance.now()});
 canvas.addEventListener('pointerup',e=>{dragging=false;if(modelOn&&performance.now()-downT>=400)spinIdle=0;
-  if(online&&Math.hypot(e.clientX-downX,e.clientY-downY)<8&&performance.now()-downT<400){initAudio();laser(.85+Math.random()*.5)}});
+  if(online&&Math.hypot(e.clientX-downX,e.clientY-downY)<8&&performance.now()-downT<400){initAudio();if(hitModel(e.clientX,e.clientY))reactTap();else laser(.85+Math.random()*.5)}});
 function enableGyro(){
   const attach=()=>addEventListener('deviceorientation',e=>{if(e.gamma==null)return;
     if(!gyro)gyro={g:e.gamma,b:e.beta};yawT=THREE.MathUtils.clamp(-(e.gamma-gyro.g)*.012,-.42,.42);pitchT=THREE.MathUtils.clamp((e.beta-gyro.b)*.006,-.12,.16)});
@@ -594,6 +605,25 @@ const hotEls=HOT.map(([k,u,v,label])=>{
 function showCard([t,p]){$('#cardT').textContent=t;$('#cardP').textContent=p;$('#card').classList.add('show')}
 $('#cardX').onclick=()=>$('#card').classList.remove('show');
 
+
+
+function hitModel(x,y){
+  if(!modelOn||!rexM.visible)return false;const h=rexM.userData.h||1;
+  const c=new THREE.Vector3(0,rexM.position.y+h*.5,0),top=new THREE.Vector3(0,rexM.position.y+h*1.1,0);c.project(cam);top.project(cam);
+  const cx=(c.x*.5+.5)*innerWidth,cy=(-c.y*.5+.5)*innerHeight,r=Math.abs(cy-(-top.y*.5+.5)*innerHeight);
+  return Math.hypot((x-cx)/1.35,y-cy)<r*1.05;
+}
+let lastReact=-1;
+function reactTap(){
+  const list=['burst','growl','spin','glitch'];if(!flyT)list.push('hop');
+  let k;do{k=list[Math.floor(Math.random()*list.length)]}while(k===lastReact&&list.length>1);lastReact=k;
+  const say=t=>{$('#stat').textContent=t;setTimeout(()=>{if($('#stat').textContent===t)$('#stat').textContent=flyT?'AIRBORNE':'ONLINE'},1300)};
+  if(k==='burst'){say('RAPID FIRE');[0,1,2,3].forEach(i=>setTimeout(()=>{laser(.95+i*.1,.3);flashSpr.position.copy(gunWorld());flashA=.85;shake=Math.max(shake,.3);kick=.05},i*120))}
+  else if(k==='growl'){say('RAWR');growl();kick=.32;shake=Math.max(shake,.7);lightningA=.8}
+  else if(k==='spin'){say('SPIN CYCLE');spinV=.55;spinIdle=0;hydraulic(.5);blip(500,1800,.15)}
+  else if(k==='glitch'){say('SYSTEM GLITCH');glitchT=.9;glitchSnd();shake=Math.max(shake,.25)}
+  else if(k==='hop'){stomp()}
+}
 
 function leaveHoliday(){if(holiday){setHoliday(false);return true}return false}
 function boostToggle(){
@@ -668,7 +698,7 @@ function frame(){
     if(stompT>=0){stompT+=dt;const k=stompT/.85;hop=Math.sin(Math.min(k,1)*Math.PI)*rexH*.13;if(k>=1){stompT=-1;thud(.9);shake=Math.max(shake,.9);dustT=0}}
     const lift=fe*liftMax+(fe>.05?Math.sin(t*1.7)*.025*rexH*fe:0);
     rexM.position.y=feetY+rexH*.02+lift+hop+(fe<.02?Math.sin(t*1.3)*.004*rexH:0);
-    rexM.rotation.x=-fe*.12+(stompT>=0?-Math.sin(Math.min(stompT/.85,1)*Math.PI)*.06:0);rexM.rotation.z=Math.sin(t*1.1)*.035*fe;
+    kick*=.93;rexM.rotation.x=-fe*.12-kick+(stompT>=0?-Math.sin(Math.min(stompT/.85,1)*Math.PI)*.06:0);rexM.rotation.z=Math.sin(t*1.1)*.035*fe;
     const wantBurn=fly>.02?(flyT?1:.55):0;burn+=(wantBurn-burn)*Math.min(1,dt*6);
     if(wasAir&&!flyT&&fly<=.02){wasAir=false;thrustStop();thud(1);shake=1;dustT=0;$('#stat').textContent='ONLINE'}
     if(flyT&&fly>.97&&$('#stat').textContent==='IGNITION')$('#stat').textContent='AIRBORNE';
@@ -687,7 +717,8 @@ function frame(){
     if(dustT>=0){dustT+=dt*1.1;floorRing.position.set(0,feetY+.02,0);floorRing.scale.setScalar(.2+dustT*rexH*1.9);floorRing.material.opacity=Math.max(0,.75-dustT*.8);if(dustT>1)dustT=-1}
     renderer.toneMappingExposure=.95+flashA*.9;
     const sc=scanOn?1:0;scanU.uAmt.value+=((scanOn?Math.min(1,scanT*1.4)*(.88+.12*Math.sin(t*14)):0)-scanU.uAmt.value)*.15;
-    scanU.uLine.value=feetY+Math.min(scanT/1.0,1.25)*rexH*.9;scanU.uTime.value=t}
+    scanU.uLine.value=feetY+Math.min(scanT/1.0,1.25)*rexH*.9;scanU.uTime.value=t;
+    if(glitchT>0){glitchT-=dt;scanU.uAmt.value=Math.random()>.45?1:.1;renderer.toneMappingExposure+=(Math.random()-.5)*.8;scanU.uLine.value=feetY+Math.random()*rexH}}
   rainMat.opacity=.32*(1-fantMat.opacity);snowMat.opacity=.9*fantMat.opacity;
   fogs.forEach(f=>{f.position.x+=f.userData.vx*dt;if(Math.abs(f.position.x)>10)f.userData.vx*=-1;f.material.opacity=(.18+.08*Math.sin(t*.3+f.position.z))*(holiday?.5:1)});
   /* lights */
