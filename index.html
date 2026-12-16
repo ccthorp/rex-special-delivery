@@ -524,13 +524,14 @@ const MODEL_ANCHORS={gun:new THREE.Vector3(-.56,.99,.28),dome:new THREE.Vector3(
 new GLTFLoader().load(new URLSearchParams(location.search).MODEL2?'models/rex2.glb':'models/rex.glb',g=>{
   const m=g.scene;
   window.__g=m;
-  if(MODEL2)m.traverse(o=>{if(!o.isMesh)return;const g2=o.geometry,a=g2.attributes.position,ix=g2.index.array,N=a.count;
+  const QS=new URLSearchParams(location.search);
+  if(MODEL2&&!QS.get('keep'))m.traverse(o=>{if(!o.isMesh)return;const g2=o.geometry,a=g2.attributes.position,ix=g2.index.array,N=a.count;
     /* stand = whole connected pieces that sit entirely inside the column under the belly */
     const par=new Int32Array(N);for(let i=0;i<N;i++)par[i]=i;const fnd=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
     for(let i=0;i<ix.length;i+=3){const A=fnd(ix[i]),B=fnd(ix[i+1]),C=fnd(ix[i+2]);par[B]=A;par[C]=A}
     const mn=new Float32Array(N*3).fill(1e9),mx=new Float32Array(N*3).fill(-1e9);
     for(let i=0;i<N;i++){const r=fnd(i)*3,v=[a.getX(i),a.getY(i),a.getZ(i)];for(let k=0;k<3;k++){if(v[k]<mn[r+k])mn[r+k]=v[k];if(v[k]>mx[r+k])mx[r+k]=v[k]}}
-    const isStand=r=>{r*=3;return mn[r]>-.13&&mx[r]<.18&&mn[r+1]>-.14&&mx[r+1]<.16&&mn[r+2]>-.30};
+    const isStand=r=>{r*=3;return mn[r]>-.13&&mx[r]<.18&&mn[r+1]>-.14&&mx[r+1]<.16&&mn[r+2]>-.30&&mx[r+2]>-.09};
     const keep=[];for(let i=0;i<ix.length;i+=3){if(!isStand(fnd(ix[i])))keep.push(ix[i],ix[i+1],ix[i+2])}
     g2.setIndex(new THREE.BufferAttribute(N>65535?Uint32Array.from(keep):Uint16Array.from(keep),1));
     const used=new Uint8Array(N);for(let i=0;i<keep.length;i++)used[keep[i]]=1;const bb=new THREE.Box3(),pp=new THREE.Vector3();
@@ -538,7 +539,7 @@ new GLTFLoader().load(new URLSearchParams(location.search).MODEL2?'models/rex2.g
   const box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
   const k=1/sz.y;m.scale.setScalar(k);
   m.position.set(-c.x*k,-box.min.y*k,-c.z*k);
-  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=THREE.FrontSide;patchScan(o.material);o.frustumCulled=false;{const q=o.material;q.normalScale.set(.45,.45);{const m2=MODEL2;q.roughness=m2?.5:.6;q.metalness=1;q.envMapIntensity=m2?1.05:2.1;q.clearcoat=m2?.35:.5;}q.clearcoatRoughness=.32;window.__mats=(window.__mats||[]).concat(q)}}});
+  m.traverse(o=>{if(o.isMesh){o.material.envMap=envTex;o.material.envMapIntensity=.5;o.material.side=(MODEL2&&!QS.get('single'))?THREE.DoubleSide:THREE.FrontSide;patchScan(o.material);o.frustumCulled=false;{const q=o.material;q.normalScale.set(.45,.45);{const m2=MODEL2;q.roughness=m2?.5:.6;q.metalness=1;q.envMapIntensity=m2?1.05:2.1;q.clearcoat=m2?.35:.5;}q.clearcoatRoughness=.32;window.__mats=(window.__mats||[]).concat(q)}}});
   /* find the railgun muzzle: furthest-forward vertex on the upper left, in normalized model space */
   m.updateMatrixWorld(true);let best=null;const vv=new THREE.Vector3();
   m.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){vv.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(vv.y>.6&&vv.x<-.05&&(!best||vv.z>best.z))best={x:vv.x,y:vv.y,z:vv.z}}}});
