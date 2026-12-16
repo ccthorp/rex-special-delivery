@@ -24,6 +24,10 @@
   .btn.on{background:rgba(95,243,255,.2);border-color:var(--cyan);color:var(--cyan)}
   .btn.fire{background:rgba(255,42,42,.35);border-color:var(--red)}
   .btn.gift{background:rgba(255,184,28,.25);border-color:var(--amber);color:var(--amber)}
+  body.nv #gl{filter:grayscale(1) sepia(1) hue-rotate(62deg) saturate(5) brightness(1.55) contrast(1.25);animation:nvf .13s steps(2) infinite}
+  @keyframes nvf{50%{filter:grayscale(1) sepia(1) hue-rotate(62deg) saturate(5) brightness(1.42) contrast(1.3)}}
+  body.nv::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(0deg,rgba(0,20,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 42%,rgba(0,18,0,.8) 100%);mix-blend-mode:multiply}
+  .btn.nvb.on{background:linear-gradient(#1f9d4d,#0b5d2b);color:#eaffee}
   .btn.boost{border-color:#ff9a3c;color:#ffd3a0}.btn.boost.on{background:linear-gradient(#ff8a2a,#c2410c);color:#fff}
   .btn.pulse{animation:pls 1.3s ease-in-out infinite}@keyframes pls{50%{box-shadow:0 0 18px 4px rgba(255,150,50,.7)}}
   #hint{position:fixed;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 76px);text-align:center;font-size:11px;letter-spacing:.2em;color:#9fb4c8;z-index:5;pointer-events:none;text-transform:uppercase;transition:opacity 1s}
@@ -82,7 +86,7 @@
 
 <div class="hud" id="hudTL">UNIT <b>METAL GEAR REX</b><br>CLASS <b>CHOGOKIN</b><br>STATUS <b id="stat" class="blink">STANDBY</b></div>
 <div class="hud" id="hudTR">HANGAR <b>07</b><br>WX <b id="wx">STORM</b><br>LINK <b>SECURE</b></div>
-<div id="hint">Drag to spin Rex &middot; tap him &middot; pinch to zoom</div>
+<div id="hint">Drag to orbit, even overhead &middot; tap him &middot; pinch to zoom</div>
 
 <div id="hotspots"></div>
 <div id="card"><h3 id="cardT"></h3><p id="cardP"></p><div class="x"><button class="btn" id="cardX">CLOSE</button></div></div>
@@ -91,6 +95,7 @@
   <button class="btn fire" id="bFire">&#128165; Open fire</button>
   <button class="btn boost pulse" id="bBoost">&#128640; Boosters</button>
   <button class="btn" id="bStomp">&#129430; Stomp</button>
+  <button class="btn nvb" id="bNV">&#9681; Night vision</button>
   <button class="btn" id="bScan">&#9678; Scan</button>
   <button class="btn" id="bHoliday">&#10052; Holiday mode</button>
   <button class="btn gift" id="bGift">&#127873; Delivery status</button>
@@ -251,6 +256,20 @@ function thrustStop(quick){
   x.master.gain.cancelScheduledValues(t);x.master.gain.setTargetAtTime(.0001,t,quick?.02:.35);
   setTimeout(()=>{x.all.forEach(l=>{try{l.n.stop()}catch(e){}});try{x.mod.stop()}catch(e){}},quick?150:2200);
 }
+function growl(){
+  if(!AC||muted)return;const t=AC.currentTime;
+  const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(70,t);o.frequency.linearRampToValueAtTime(48,t+1.1);
+  const lf=AC.createOscillator();lf.frequency.value=26;const lg=AC.createGain();lg.gain.value=9;lf.connect(lg).connect(o.frequency);
+  const mix=AC.createGain();
+  [[420,5],[900,6],[1700,8]].forEach(([fr,q])=>{const b=AC.createBiquadFilter();b.type='bandpass';b.frequency.value=fr;b.Q.value=q;const bg=AC.createGain();bg.gain.value=fr<500?1:.5;o.connect(b).connect(bg).connect(mix)});
+  const g=AC.createGain();env(g,t,.12,.9,1.0);mix.connect(g);out(g,.5);o.start(t);lf.start(t);o.stop(t+1.2);lf.stop(t+1.2);
+  noiseBurst(t,.9,{type:'bandpass',f0:700,f1:250,q:1.5,peak:.35,wet:.4});
+  hydraulic(.3);
+}
+function glitchSnd(){if(!AC||muted)return;for(let i=0;i<7;i++)setTimeout(()=>beep(300+Math.random()*2200,.04,.1),i*55)}
+function snowThrow(){if(!AC||muted)return;const t=AC.currentTime;noiseBurst(t,.09,{type:'lowpass',f0:1600,f1:350,peak:.7,wet:.2});noiseBurst(t,.05,{type:'highpass',f0:5500,f1:3000,peak:.22,wet:.15});const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(170,t);o.frequency.exponentialRampToValueAtTime(70,t+.06);const g=AC.createGain();env(g,t,.003,.25,.06);o.connect(g);out(g,.2);o.start(t);o.stop(t+.09)}
+function snowImpact(){if(!AC||muted)return;const t=AC.currentTime+.05;noiseBurst(t,.14,{type:'lowpass',f0:1000,f1:220,peak:.5,wet:.35});noiseBurst(t,.05,{type:'highpass',f0:4500,f1:2500,peak:.18,wet:.2})}
+function nvSnd(on){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(on?300:2600,t);o.frequency.exponentialRampToValueAtTime(on?3200:260,t+.5);const g=AC.createGain();env(g,t,.02,.16,.5);o.connect(g);out(g,.4);o.start(t);o.stop(t+.6);noiseBurst(t,.3,{type:'highpass',f0:6000,f1:3000,peak:.2,wet:.2})}
 function thud(p=.8){if(!AC||muted)return;boom(p);hydraulic(.5)}
 /* eerie power-up swell */
 function powerUp(){
@@ -436,7 +455,7 @@ const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THR
 const rainMat=new THREE.LineBasicMaterial({color:0xa8bfd8,transparent:true,opacity:.32,depthWrite:false,fog:false});
 const rain=new THREE.LineSegments(rainGeo,rainMat);rain.frustumCulled=false;scene.add(rain);
 
-const SN=900;const snowPos=new Float32Array(SN*3),snowV=[];
+const SN=1900;const snowPos=new Float32Array(SN*3),snowV=[];
 for(let i=0;i<SN;i++){snowPos[i*3]=(Math.random()-.5)*24;snowPos[i*3+1]=(Math.random()-.5)*16;snowPos[i*3+2]=-9+Math.random()*14;snowV.push({s:.4+Math.random()*.9,p:Math.random()*6})}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
 const snowMat=new THREE.PointsMaterial({map:gSnow,size:.14,transparent:true,depthWrite:false,opacity:0,fog:false,sizeAttenuation:true});
@@ -453,7 +472,7 @@ const shadow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(0,0,0,
 
 
 /* ---------- 3D model (replaces the billboard once loaded) ---------- */
-let selfT=0,mgOn=false,HG=null,kick=0,glitchT=0,fly=0,flyT=0,burn=0,wasAir=false,stompT=-1,dustT=-1,liftMax=1,modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1.25,zoomT=1.25;
+let nv=false,selfT=0,mgOn=false,HG=null,kick=0,glitchT=0,fly=0,flyT=0,burn=0,wasAir=false,stompT=-1,dustT=-1,liftMax=1,modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1.25,zoomT=1.25;
 const rexM=new THREE.Group();rexM.visible=false;scene.add(rexM);
 const mSpin=new THREE.Group();rexM.add(mSpin);
 const scanU={uAmt:{value:0},uLine:{value:0},uTime:{value:0}};
@@ -531,6 +550,27 @@ function gunDirWorld(){
   const tip=MODEL_ANCHORS.gun,w1=mSpin.localToWorld(tip.clone()),w2=mSpin.localToWorld(tip.clone().add(GUN_DIR));return w2.sub(w1).normalize();
 }
 function spawnTracer(tip){const t=tracers.find(x=>x.l<=0);if(!t)return;t.l=.8;t.p.copy(tip);t.d.copy(gunDirWorld());t.d.x+=(Math.random()-.5)*.035;t.d.y+=(Math.random()-.5)*.035;t.d.normalize()}
+
+/* ---------- holiday snowballs ---------- */
+const SBN=30,snowballs=[];const sbGeo=new THREE.SphereGeometry(1,12,10),sbMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95});
+for(let i=0;i<SBN;i++){const m=new THREE.Mesh(sbGeo,sbMat);m.visible=false;scene.add(m);snowballs.push({m,l:0,v:new THREE.Vector3()})}
+const SPN=80,splats=[];let spI=0;const splatMat=new THREE.MeshBasicMaterial({map:glowTex('rgba(255,255,255,.98)','rgba(255,255,255,0)'),transparent:true,depthWrite:false,fog:false,opacity:0,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+for(let i=0;i<SPN;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),splatMat);m.visible=false;scene.add(m);splats.push(m)}
+function puffs(pos,n,color){for(let i=0;i<n;i++){const d=dust.find(q=>q.l<=0);if(!d)break;const a=Math.random()*6.283,mh=rexM.userData.h||1;d.l=d.a=.9+Math.random()*.5;d.sp0=mh*.14;d.sp.position.copy(pos);d.v.set(Math.cos(a)*mh*.4,mh*(.25+Math.random()*.4),Math.sin(a)*mh*.4);d.sp.material.color.setHex(color);d.sp.visible=true}}
+function throwSnowball(){
+  const b=snowballs.find(q=>q.l<=0);if(!b)return;const mh=rexM.userData.h||1;
+  b.l=4;b.m.position.copy(gunWorld());b.m.scale.setScalar(mh*.075);
+  const d=gunDirWorld();b.v.copy(d).multiplyScalar(mh*(5.2+Math.random()*1.4));b.v.y+=mh*(1.5+Math.random()*.8);b.v.x+=(Math.random()-.5)*mh*.9;b.v.z+=(Math.random()-.5)*mh*.9;b.m.visible=true;
+}
+function updateSnowballs(dt){
+  const mh=rexM.userData.h||1;
+  snowballs.forEach(b=>{if(b.l<=0)return;b.l-=dt;b.v.y-=mh*8*dt;b.m.position.addScaledVector(b.v,dt);const p=b.m.position,r=b.m.scale.x;
+    const hitFloor=p.y<=feetY+r,hitWall=Math.abs(p.x)>HG.floorHalf||p.z<HG.zMin||p.z>HG.zMax;
+    if(hitFloor||hitWall||b.l<=0){b.l=0;b.m.visible=false;
+      if(hitFloor){const sp=splats[spI++%SPN];sp.position.set(p.x,feetY+.055,p.z);sp.scale.setScalar(mh*(.3+Math.random()*.3));sp.rotation.y=Math.random()*6;sp.visible=true;if(Math.random()<.7)snowImpact()}
+      puffs(p.clone().setY(Math.max(p.y,feetY+.1)),4,0xffffff)}});
+  splatMat.opacity=Math.min(.95,holK*1.2);if(holK<.02)splats.forEach(m=>m.visible=false);
+}
 function buildEnv(){
   HG=buildHangar({envTex,fantTex:tFantasy});scene.add(HG.group);
   back.visible=false;fant.visible=false;
@@ -573,10 +613,10 @@ addEventListener('resize',layout);layout();
 let yawT=0,pitchT=.14,yaw=0,pitch=.14,dragging=false,lx=0,ly=0,gyro=null,t0=performance.now();
 canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);$('#hint').style.opacity=0});
 canvas.addEventListener('pointermove',e=>{
-  if(dragging&&modelOn){const dx=e.clientX-lx;spin+=dx*.008;spinV=dx*.008;spinIdle=0;pitchT+=(e.clientY-ly)*.0035;lx=e.clientX;ly=e.clientY}
+  if(dragging&&modelOn){const dx=e.clientX-lx;spin+=dx*.008;spinV=dx*.008;spinIdle=0;pitchT+=(e.clientY-ly)*.0065;lx=e.clientX;ly=e.clientY}
   else if(dragging){yawT-=(e.clientX-lx)*.004;pitchT+=(e.clientY-ly)*.0025;lx=e.clientX;ly=e.clientY}
   else if(e.pointerType==='mouse'&&!modelOn){yawT=-((e.clientX/innerWidth)-.5)*.5;pitchT=((e.clientY/innerHeight)-.5)*.18}
-  yawT=THREE.MathUtils.clamp(yawT,-.42,.42);pitchT=THREE.MathUtils.clamp(pitchT,modelOn?-.08:-.12,modelOn?.5:.16);
+  yawT=THREE.MathUtils.clamp(yawT,-.42,.42);pitchT=THREE.MathUtils.clamp(pitchT,modelOn?-.02:-.12,modelOn?1.48:.16);
 });
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomT=THREE.MathUtils.clamp(zoomT*(1+e.deltaY*.001),.55,1.5)},{passive:false});
 const ptrs=new Map();let pinch0=0,zoom0=1;
@@ -604,14 +644,18 @@ function uvToWorld(mesh,u,v){const p=new THREE.Vector3((u-.5),(.5-v),0);return m
 
 let firing=false,chargeT=-1;
 function muzzle(){const tip=gunWorld();flashSpr.position.copy(tip);flashA=1;mgOn=true;shake=Math.max(shake,.22);kick=Math.max(kick,.028);spawnTracer(tip)}
+function volley(n,gap){
+  if(holiday&&HG){for(let i=0;i<n;i++)setTimeout(()=>{throwSnowball();snowThrow();kick=Math.max(kick,.02);shake=Math.max(shake,.08)},i*gap)}
+  else{machinegun(n,gap/1000);for(let i=0;i<n;i++)setTimeout(muzzle,i*gap)}
+}
 function fire(){
   if(!online||firing)return;firing=true;initAudio();
-  const N=18,GAP=70;machinegun(N,GAP/1000);
-  $('#stat').textContent='FIRING';$('#stat').classList.add('blink');
-  for(let i=0;i<N;i++)setTimeout(muzzle,i*GAP);
+  const snowy=holiday&&HG,N=snowy?9:18,GAP=snowy?135:70;
+  $('#stat').textContent=snowy?'SNOWBALLS':'FIRING';$('#stat').classList.add('blink');
+  volley(N,GAP);
   setTimeout(()=>{firing=false;$('#stat').classList.remove('blink');$('#stat').textContent=flyT?'AIRBORNE':'ONLINE'},N*GAP+500);
 }
-function bolt(){lightningA=1;thunder()}
+function bolt(){lightningA=1;thunder();if(HG)HG.strike()}
 
 function setScan(on){
   scanOn=on;$('#bScan').classList.toggle('on',on);scan.visible=on&&!modelOn;scanT=0;scanSweep(on);
@@ -621,7 +665,7 @@ function setScan(on){
 let scanT=0;
 
 function setHoliday(on){
-  holiday=on;$('#bHoliday').classList.toggle('on',on);if(on)bells();else blip(700,500);setAmbientMode(on);hydraulic(.25);
+  holiday=on;$('#bFire').innerHTML=on&&modelOn?'&#10052; Snowballs':'&#128165; Open fire';$('#bHoliday').classList.toggle('on',on);if(on)bells();else blip(700,500);setAmbientMode(on);hydraulic(.25);
   $('#wx').textContent=on?'SNOW':'STORM';
   if(on&&!modelOn){setScan(false);flyT=0;fly=0;burn=0;wasAir=false;thrustStop(true);$('#bBoost').classList.remove('on');$('#bBoost').innerHTML='&#128640; Boosters';document.querySelectorAll('.hot').forEach(h=>h.style.display='none')}
   $('#stat').textContent=on?'HOLIDAY DEPLOY':'ONLINE';
@@ -654,7 +698,7 @@ function reactTap(){
   const list=['burst','growl','spin','glitch'];if(!flyT)list.push('hop');
   let k;do{k=list[Math.floor(Math.random()*list.length)]}while(k===lastReact&&list.length>1);lastReact=k;
   const say=t=>{$('#stat').textContent=t;setTimeout(()=>{if($('#stat').textContent===t)$('#stat').textContent=flyT?'AIRBORNE':'ONLINE'},1300)};
-  if(k==='burst'){say('RAPID FIRE');machinegun(7,.065);for(let i=0;i<7;i++)setTimeout(muzzle,i*65)}
+  if(k==='burst'){say(holiday&&HG?'SNOWBALLS':'RAPID FIRE');volley(7,holiday&&HG?120:65)}
   else if(k==='growl'){say('RAWR');growl();kick=.32;shake=Math.max(shake,.7);lightningA=.8}
   else if(k==='spin'){say('SPIN CYCLE');selfT=mSpin.rotation.y+Math.PI*2;hydraulic(.5);blip(500,1800,.15)}
   else if(k==='glitch'){say('SYSTEM GLITCH');glitchT=.9;glitchSnd();shake=Math.max(shake,.25)}
@@ -674,8 +718,9 @@ function boostToggle(){
   },delay);
 }
 function stomp(){if(!online||!modelOn||stompT>=0||flyT)return;initAudio();leaveHoliday();stompT=0;hydraulic(.5);$('#stat').textContent='STOMP';setTimeout(()=>{$('#stat').textContent='ONLINE'},1200)}
+$('#bNV').onclick=()=>{initAudio();nv=!nv;document.body.classList.toggle('nv',nv);$('#bNV').classList.toggle('on',nv);nvSnd(nv);$('#stat').textContent=nv?'NIGHT VISION':(flyT?'AIRBORNE':'ONLINE')};
 $('#bBoost').onclick=boostToggle;$('#bStomp').onclick=stomp;
-document.addEventListener('keydown',e=>{if(e.code==='KeyB')boostToggle();if(e.code==='KeyS')stomp()});
+document.addEventListener('keydown',e=>{if(e.code==='KeyB')boostToggle();if(e.code==='KeyS')stomp();if(e.code==='KeyL'&&online&&!holiday){initAudio();bolt()}if(e.code==='KeyN')$('#bNV').click()});
 
 $('#bFire').onclick=fire;
 $('#bScan').onclick=()=>{initAudio();if(holiday&&!modelOn){setHoliday(false);setTimeout(()=>setScan(true),650)}else setScan(!scanOn)};
@@ -742,7 +787,10 @@ function frame(){
     else{shadow.scale.set(rexW*.9*(1-.35*fe),rexH*.16*(1-.35*fe),1);shadow.material.opacity=.95-.55*fe}
     /* orbit camera around Rex and the hangar; it rises with him on boosters */
     if(HG){const A=-spin+yaw*1.3,camUp=lift*.6;
-      cam.position.set(Math.sin(A)*RR+sx,pitch*RR*.95+camUp+sy,Math.cos(A)*RR);cam.lookAt(0,pitch*.4+camUp*.95,0);cam.updateMatrixWorld();
+      const el=THREE.MathUtils.clamp(pitch,-.02,1.48),ce=Math.cos(el),ty=camUp*.95;
+      cam.position.set(Math.sin(A)*RR*ce+sx,ty+Math.sin(el)*RR+sy,Math.cos(A)*RR*ce);
+      if(cam.position.y<feetY+.5)cam.position.y=feetY+.5;   /* never below the floor */
+      cam.lookAt(0,ty,0);cam.updateMatrixWorld();
       holK+=((holiday?1:0)-holK)*Math.min(1,dt*2.5);
       rimCg.color.copy(rimBlue).lerp(rimGreen,holK);
       HG.update(dt,t,{holiday:holK,lightning:lightningA,activity:burn+(mgOn?1:0)});
@@ -751,6 +799,7 @@ function frame(){
       /* dust billowing out from under the thrusters */
       if(burn>.05&&fe<.85){dustAcc+=dt*(16*burn);while(dustAcc>1){dustAcc--;const d=dust.find(q=>q.l<=0);if(!d)break;const a=Math.random()*6.283,r=mHc*.15;d.l=d.a=1.5+Math.random()*.8;d.sp0=mHc*(.35+Math.random()*.3);d.sp.position.set(Math.cos(a)*r,feetY+.15,Math.sin(a)*r);d.v.set(Math.cos(a)*mHc*(.55+Math.random()*.6),mHc*.08,Math.sin(a)*mHc*(.55+Math.random()*.6));d.sp.visible=true}}
       dust.forEach(d=>{if(d.l<=0){d.sp.visible=false;return}d.l-=dt;const k=1-d.l/d.a;d.sp.position.addScaledVector(d.v,dt);d.v.multiplyScalar(1-dt*.9);d.sp.scale.setScalar(d.sp0*(1+k*2.4));d.sp.material.opacity=.4*Math.sin(Math.min(k,1)*Math.PI)});
+      updateSnowballs(dt);
       /* tracers */
       tracers.forEach(q=>{if(q.l<=0){q.m.visible=false;return}q.l-=dt;const age=.8-q.l,head=_c.copy(q.p).addScaledVector(q.d,age*90);q.m.visible=true;axisBillboard(q.m,head.clone(),q.d,mHc*1.3,mHc*.07);q.m.material.opacity=Math.min(1,q.l*5)});
     }
@@ -766,7 +815,7 @@ function frame(){
     groundGlow.position.set(0,feetY+.02,0);groundGlow.scale.set(rexW*(1.6-1.0*fe),rexH*.3*(1.2-.8*fe),1);groundGlow.material.opacity=burn*.8*(1-fe*.65);
     if(burn>.05&&fe<.9)shake=Math.max(shake,.18*burn*(1-fe));
     if(dustT>=0){dustT+=dt*1.1;floorRing.position.set(0,feetY+.02,0);floorRing.scale.setScalar(.2+dustT*rexH*1.9);floorRing.material.opacity=Math.max(0,.75-dustT*.8);if(dustT>1)dustT=-1}
-    renderer.toneMappingExposure=.95+flashA*(mgOn?.3:.9);
+    renderer.toneMappingExposure=.95+flashA*(mgOn?.3:.9)+(nv?.5:0);
     const sc=scanOn?1:0;scanU.uAmt.value+=((scanOn?Math.min(1,scanT*1.4)*(.88+.12*Math.sin(t*14)):0)-scanU.uAmt.value)*.15;
     scanU.uLine.value=feetY+Math.min(scanT/1.0,1.25)*rexH*.9;scanU.uTime.value=t;
     if(glitchT>0){glitchT-=dt;scanU.uAmt.value=Math.random()>.45?1:.1;renderer.toneMappingExposure+=(Math.random()-.5)*.8;scanU.uLine.value=feetY+Math.random()*rexH}}
