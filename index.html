@@ -24,6 +24,8 @@
   .btn.on{background:rgba(95,243,255,.2);border-color:var(--cyan);color:var(--cyan)}
   .btn.fire{background:rgba(255,42,42,.35);border-color:var(--red)}
   .btn.gift{background:rgba(255,184,28,.25);border-color:var(--amber);color:var(--amber)}
+  .btn.boost{border-color:#ff9a3c;color:#ffd3a0}.btn.boost.on{background:linear-gradient(#ff8a2a,#c2410c);color:#fff}
+  .btn.pulse{animation:pls 1.3s ease-in-out infinite}@keyframes pls{50%{box-shadow:0 0 18px 4px rgba(255,150,50,.7)}}
   #hint{position:fixed;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 76px);text-align:center;font-size:11px;letter-spacing:.2em;color:#9fb4c8;z-index:5;pointer-events:none;text-transform:uppercase;transition:opacity 1s}
   .hot{position:fixed;z-index:6;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;border:2px solid var(--cyan);background:rgba(95,243,255,.12);cursor:pointer;display:none;box-shadow:0 0 14px rgba(95,243,255,.7)}
   .hot::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid rgba(95,243,255,.6);animation:ping 1.6s infinite}
@@ -87,6 +89,8 @@
 
 <div id="bar">
   <button class="btn fire" id="bFire">&#9889; Fire railgun</button>
+  <button class="btn boost pulse" id="bBoost">&#128640; Boosters</button>
+  <button class="btn" id="bStomp">&#129430; Stomp</button>
   <button class="btn" id="bScan">&#9678; Scan</button>
   <button class="btn" id="bHoliday">&#10052; Holiday mode</button>
   <button class="btn gift" id="bGift">&#127873; Delivery status</button>
@@ -184,20 +188,48 @@ function boom(power=1){
   const g=AC.createGain();env(g,t,.006,1.25*power,1.1);o.connect(g);out(g,.5);o.start(t);o.stop(t+1.2);
 }
 /* the railgun: rising charge whine, then crack, thump and metallic ring. returns the charge time in ms */
-const CHARGE=.62;
+const CHARGE=.85;
+function crackles(t,dur,n,vol){for(let i=0;i<n;i++){const tt=t+dur*Math.pow(Math.random(),.55);noiseBurst(tt,.014,{type:'highpass',f0:3500+Math.random()*4000,f1:2500,peak:vol*(.3+Math.random()*.7),wet:.1})}}
 function railgun(){
-  if(!AC||muted)return;const t=AC.currentTime;
-  const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(2400,t+CHARGE);
-  const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(300,t);f.frequency.exponentialRampToValueAtTime(5200,t+CHARGE);
-  const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32,t+CHARGE);g.gain.setValueAtTime(.0001,t+CHARGE+.01);
-  const lfo=AC.createOscillator();lfo.frequency.setValueAtTime(8,t);lfo.frequency.linearRampToValueAtTime(40,t+CHARGE);const lg=AC.createGain();lg.gain.value=.12;lfo.connect(lg).connect(g.gain);
-  o.connect(f).connect(g);out(g,.3);o.start(t);o.stop(t+CHARGE+.05);lfo.start(t);lfo.stop(t+CHARGE+.05);
-  const s=t+CHARGE;
-  noiseBurst(s,.09,{type:'highpass',f0:6000,f1:1500,peak:1,wet:.5});
-  boom(1.1);
-  [0,.05,.11].forEach((d,i)=>{const z=AC.createOscillator();z.type='sawtooth';z.frequency.setValueAtTime((2600-i*500),s+d);z.frequency.exponentialRampToValueAtTime(120,s+d+.22);const zg=AC.createGain();env(zg,s+d,.004,.16,.24);z.connect(zg);out(zg,.6);z.start(s+d);z.stop(s+d+.3)});
-  const r=AC.createOscillator(),r2=AC.createOscillator();r.frequency.value=1760;r2.frequency.value=1760*2.76;const rg=AC.createGain();env(rg,s,.003,.14,1.6);r.connect(rg);r2.connect(rg);out(rg,.7);r.start(s);r2.start(s);r.stop(s+1.7);r2.stop(s+1.7);
+  if(!AC||muted)return;const t=AC.currentTime,s=t+CHARGE;
+  /* capacitor bank charging: detuned saw stack climbing, plus a thin rising whine and electrical crackle */
+  const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.38,t+CHARGE*.9);g.gain.setValueAtTime(.0001,s+.005);
+  const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=5;f.frequency.setValueAtTime(220,t);f.frequency.exponentialRampToValueAtTime(3800,s);
+  [1,1.006,.5,2.01].forEach((m,i)=>{const o=AC.createOscillator();o.type=i<3?'sawtooth':'square';o.frequency.setValueAtTime(48*m,t);o.frequency.exponentialRampToValueAtTime(380*m,s);const og=AC.createGain();og.gain.value=i===3?.12:.3;o.connect(og).connect(f);o.start(t);o.stop(s+.02)});
+  f.connect(g);out(g,.35);
+  const w=AC.createOscillator();w.type='sine';w.frequency.setValueAtTime(500,t);w.frequency.exponentialRampToValueAtTime(5200,s);const wg=AC.createGain();wg.gain.setValueAtTime(.0001,t);wg.gain.exponentialRampToValueAtTime(.09,s);wg.gain.setValueAtTime(.0001,s+.005);w.connect(wg);out(wg,.4);w.start(t);w.stop(s+.02);
+  crackles(t+.1,CHARGE-.1,26,.5);
+  /* the shot: supersonic crack, gut-punch sub drop, a "zing" streaking away, then rolling echoes */
+  noiseBurst(s,.05,{type:'highpass',f0:9000,f1:3000,peak:1.5,wet:.25});
+  noiseBurst(s,.3,{type:'bandpass',f0:3200,f1:350,q:.9,peak:1.1,wet:.5});
+  const sub=AC.createOscillator();sub.type='sine';sub.frequency.setValueAtTime(110,s);sub.frequency.exponentialRampToValueAtTime(26,s+.7);
+  const ws=AC.createWaveShaper();const cv=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cv[i]=Math.tanh(x*3)}ws.curve=cv;
+  const sg=AC.createGain();env(sg,s,.004,1.5,.8);sub.connect(ws).connect(sg);out(sg,.5);sub.start(s);sub.stop(s+.9);
+  boom(1.2);
+  const z=AC.createOscillator();z.type='sawtooth';z.frequency.setValueAtTime(7000,s+.01);z.frequency.exponentialRampToValueAtTime(220,s+.55);
+  const zf=AC.createBiquadFilter();zf.type='bandpass';zf.Q.value=3;zf.frequency.setValueAtTime(6000,s);zf.frequency.exponentialRampToValueAtTime(400,s+.55);
+  const zg=AC.createGain();env(zg,s+.01,.01,.2,.5);z.connect(zf).connect(zg);out(zg,.6);z.start(s+.01);z.stop(s+.6);
+  noiseBurst(s+.32,1.6,{f0:1100,f1:50,q:.4,peak:.55,wet:1});
+  noiseBurst(s+.9,1.8,{f0:700,f1:45,q:.4,peak:.3,wet:1});
+  const r=AC.createOscillator(),r2=AC.createOscillator();r.frequency.value=1320;r2.frequency.value=1320*2.76;const rg=AC.createGain();env(rg,s,.003,.09,2.2);r.connect(rg);r2.connect(rg);out(rg,.9);r.start(s);r2.start(s);r.stop(s+2.3);r2.stop(s+2.3);
 }
+/* rocket boosters: ignition whoosh, then a sustained roar until stopped */
+let thr=null;
+function thrustStart(){
+  if(!AC||muted)return;thrustStop(true);const t=AC.currentTime;
+  const n=AC.createBufferSource();n.buffer=noiseBuf(2);n.loop=true;
+  const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=.8;f.frequency.setValueAtTime(250,t);f.frequency.exponentialRampToValueAtTime(1500,t+2.5);
+  const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.75,t+.7);
+  const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(36,t);o.frequency.exponentialRampToValueAtTime(64,t+2.5);const og=AC.createGain();og.gain.value=.4;
+  n.connect(f).connect(g);o.connect(og).connect(g);out(g,.3);n.start(t);o.start(t);thr={n,o,g};
+  noiseBurst(t,1.3,{type:'bandpass',f0:500,f1:3500,q:.7,peak:.9,wet:.5});boom(.55);
+}
+function thrustStop(quick){
+  if(!thr||!AC)return;const t=AC.currentTime,x=thr;thr=null;
+  x.g.gain.cancelScheduledValues(t);x.g.gain.setValueAtTime(.4,t);x.g.gain.exponentialRampToValueAtTime(.0001,t+(quick?.08:1.3));
+  setTimeout(()=>{try{x.n.stop();x.o.stop()}catch(e){}},quick?160:1500);
+}
+function thud(p=.8){if(!AC||muted)return;boom(p);hydraulic(.5)}
 /* eerie power-up swell */
 function powerUp(){
   if(!AC||muted)return;const t=AC.currentTime;
@@ -399,7 +431,7 @@ const shadow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(0,0,0,
 
 
 /* ---------- 3D model (replaces the billboard once loaded) ---------- */
-let modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1,zoomT=1;
+let fly=0,flyT=0,burn=0,wasAir=false,stompT=-1,dustT=-1,liftMax=1,modelOn=false,spin=.8,spinV=0,spinIdle=0,zoom=1,zoomT=1;
 const rexM=new THREE.Group();rexM.visible=false;scene.add(rexM);
 const mSpin=new THREE.Group();rexM.add(mSpin);
 const scanU={uAmt:{value:0},uLine:{value:0},uTime:{value:0}};
@@ -442,6 +474,18 @@ new GLTFLoader().load('models/rex.glb',g=>{
   console.log('rex model ready',sz.x.toFixed(2),sz.y.toFixed(2),sz.z.toFixed(2));
 },undefined,e=>{console.warn('GLB failed, keeping billboard',e)});
 
+/* booster effects */
+const gFlame=glowTex('rgba(255,235,170,1)','rgba(255,70,0,0)');
+const THRUST=[new THREE.Vector3(-.2,.42,-.42),new THREE.Vector3(.2,.42,-.42)];
+const PLUME=8;
+const flames=[];THRUST.forEach(()=>{const arr=[];for(let i=0;i<PLUME;i++){const m=new THREE.SpriteMaterial({map:gFlame,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0,fog:false});m.color.setHSL(.13-i*.013,1,.58);const sp=new THREE.Sprite(m);sp.visible=false;scene.add(sp);arr.push(sp)}flames.push(arr)});
+const EN=260;const emPos=new Float32Array(EN*3),emV=[];for(let i=0;i<EN;i++){emV.push({l:0,x:0,y:0,z:0});emPos[i*3+1]=-99}
+const emGeo=new THREE.BufferGeometry();emGeo.setAttribute('position',new THREE.BufferAttribute(emPos,3));
+const emMat=new THREE.PointsMaterial({map:gSnow,color:0xffa040,size:.11,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+const embers=new THREE.Points(emGeo,emMat);embers.frustumCulled=false;scene.add(embers);let emI=0;
+const floorRing=new THREE.Mesh(new THREE.RingGeometry(.8,1,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide}));scene.add(floorRing);
+const groundGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,170,70,.9)','rgba(255,80,0,0)'),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0,fog:false}));scene.add(groundGlow);
+
 /* ---------- layout ---------- */
 let visW=1,visH=1,rexW=1,rexH=1,feetY=0;
 const REX_FEET_V=.945;   // where the feet sit inside the rex.png (0 top .. 1 bottom)
@@ -465,7 +509,7 @@ function layout(){
   refl.position.y=feetY-rexH*(.5-REX_FEET_V);
   scan.scale.set(rexW,rexH,1);scan.position.copy(rex.position);scan.position.z=.02;
   shadow.scale.set(rexW*.9,rexH*.16,1);shadow.position.set(0,feetY+rexH*.01,-.05);
-  const mH=Math.min(rexH*.86,vwR*.9/1.5,vhR*.6);rexM.scale.setScalar(mH);rexM.position.set(0,feetY+mH*.0+rexH*.02,0);rexM.userData.h=mH;
+  const mH=Math.min(rexH*.86,vwR*.9/1.5,vhR*.6);rexM.scale.setScalar(mH);rexM.position.set(0,feetY+mH*.0+rexH*.02,0);rexM.userData.h=mH;liftMax=Math.max(mH*.2,Math.min(mH*.6,vhR*.5-(feetY+rexH*.02+mH)-vhR*.15));
   beacons.forEach(b=>{b.position.set((b.userData.u-.5)*back.scale.x,(.5-b.userData.v)*back.scale.y,-9.95);b.scale.setScalar(need*.07)});
 }
 addEventListener('resize',layout);layout();
@@ -532,7 +576,7 @@ let scanT=0;
 function setHoliday(on){
   holiday=on;$('#bHoliday').classList.toggle('on',on);if(on)bells();else blip(700,500);setAmbientMode(on);hydraulic(.25);
   $('#wx').textContent=on?'SNOW':'STORM';
-  if(on){setScan(false);document.querySelectorAll('.hot').forEach(h=>h.style.display='none')}
+  if(on){setScan(false);flyT=0;fly=0;burn=0;wasAir=false;thrustStop(true);$('#bBoost').classList.remove('on');$('#bBoost').innerHTML='&#128640; Boosters';document.querySelectorAll('.hot').forEach(h=>h.style.display='none')}
   $('#stat').textContent=on?'HOLIDAY DEPLOY':'ONLINE';
 }
 
@@ -550,8 +594,25 @@ const hotEls=HOT.map(([k,u,v,label])=>{
 function showCard([t,p]){$('#cardT').textContent=t;$('#cardP').textContent=p;$('#card').classList.add('show')}
 $('#cardX').onclick=()=>$('#card').classList.remove('show');
 
+
+function leaveHoliday(){if(holiday){setHoliday(false);return true}return false}
+function boostToggle(){
+  if(!online||!modelOn)return;initAudio();
+  const delay=leaveHoliday()?600:0;
+  $('#bBoost').classList.remove('pulse');
+  setTimeout(()=>{
+    flyT=flyT?0:1;$('#bBoost').classList.toggle('on',!!flyT);
+    if(flyT){thrustStart();dustT=0;wasAir=true;$('#stat').textContent='IGNITION';setTimeout(()=>{if(flyT)$('#stat').textContent='AIRBORNE'},1100)}
+    else{$('#stat').textContent='LANDING';if(thr){thrustStop()}thrustStart();setTimeout(()=>{thrustStop()},1600)}
+    $('#bBoost').innerHTML=flyT?'&#128640; Land':'&#128640; Boosters';
+  },delay);
+}
+function stomp(){if(!online||!modelOn||stompT>=0||flyT)return;initAudio();leaveHoliday();stompT=0;hydraulic(.5);$('#stat').textContent='STOMP';setTimeout(()=>{$('#stat').textContent='ONLINE'},1200)}
+$('#bBoost').onclick=boostToggle;$('#bStomp').onclick=stomp;
+document.addEventListener('keydown',e=>{if(e.code==='KeyB')boostToggle();if(e.code==='KeyS')stomp()});
+
 $('#bFire').onclick=fire;
-$('#bScan').onclick=()=>{initAudio();setScan(!scanOn)};
+$('#bScan').onclick=()=>{initAudio();if(holiday){setHoliday(false);setTimeout(()=>setScan(true),650)}else setScan(!scanOn)};
 document.querySelectorAll('.btn').forEach(b=>b.addEventListener('pointerenter',()=>{if(AC)blip(1400,1700,.04)}));
 $('#bHoliday').onclick=()=>{initAudio();setHoliday(!holiday)};
 $('#bSound').onclick=()=>{initAudio();setMuted(!muted);if(!muted)blip(800,1400,.1)};
@@ -601,7 +662,29 @@ function frame(){
   const tgt=holiday?1:0;fantMat.opacity+=(tgt-fantMat.opacity)*.06;
   backMat.opacity=1;const hide=Math.min(1,fantMat.opacity*1.2);
   rexMat.opacity=1-hide;rexMat.visible=rexMat.opacity>.02&&!modelOn;refl.visible=rexMat.visible;shadow.visible=hide<.5;
-  if(modelOn){rexM.visible=hide<.5;mLights.visible=rexM.visible;scan.visible=false;rexM.position.y=feetY+rexH*.02+Math.sin(t*1.3)*.012*rexH;
+  if(modelOn){rexM.visible=hide<.5;mLights.visible=rexM.visible;scan.visible=false;
+    fly+=(flyT-fly)*Math.min(1,dt*(flyT?1.5:2.2));if(Math.abs(flyT-fly)<.002)fly=flyT;
+    const fe=fly*fly*(3-2*fly);let hop=0;
+    if(stompT>=0){stompT+=dt;const k=stompT/.85;hop=Math.sin(Math.min(k,1)*Math.PI)*rexH*.13;if(k>=1){stompT=-1;thud(.9);shake=Math.max(shake,.9);dustT=0}}
+    const lift=fe*liftMax+(fe>.05?Math.sin(t*1.7)*.025*rexH*fe:0);
+    rexM.position.y=feetY+rexH*.02+lift+hop+(fe<.02?Math.sin(t*1.3)*.004*rexH:0);
+    rexM.rotation.x=-fe*.12+(stompT>=0?-Math.sin(Math.min(stompT/.85,1)*Math.PI)*.06:0);rexM.rotation.z=Math.sin(t*1.1)*.035*fe;
+    const wantBurn=fly>.02?(flyT?1:.55):0;burn+=(wantBurn-burn)*Math.min(1,dt*6);
+    if(wasAir&&!flyT&&fly<=.02){wasAir=false;thrustStop();thud(1);shake=1;dustT=0;$('#stat').textContent='ONLINE'}
+    if(flyT&&fly>.97&&$('#stat').textContent==='IGNITION')$('#stat').textContent='AIRBORNE';
+    shadow.scale.set(rexW*.9*(1-.35*fe),rexH*.16*(1-.35*fe),1);shadow.material.opacity=.95-.55*fe;
+    /* flames */
+    THRUST.forEach((a,ti)=>{const base=mSpin.localToWorld(a.clone());flames[ti].forEach((sp,i)=>{
+      const on=burn>.02;sp.visible=on;if(!on)return;
+      const fl=.75+.25*Math.random();sp.position.set(base.x+(Math.random()-.5)*.01,base.y-i*.055*rexH*burn*(.9+.2*Math.random()),base.z);
+      sp.scale.setScalar(rexH*(.24-.017*i)*burn*fl*(i===0?1.4:1));sp.material.opacity=(.95-i*.1)*burn})});
+    if(burn>.05){for(let q=0;q<4;q++){const idx=emI%EN;emI++;const b=mSpin.localToWorld(THRUST[idx%2].clone());const e=emV[idx];e.l=.7+Math.random()*.6;e.x=(Math.random()-.5)*.25*rexH;e.y=-(.6+Math.random()*1.0)*rexH;e.z=(Math.random()-.5)*.3;emPos[idx*3]=b.x;emPos[idx*3+1]=b.y-.02;emPos[idx*3+2]=b.z}}
+    for(let i=0;i<EN;i++){const e=emV[i];if(e.l>0){e.l-=dt;e.y-=rexH*2.2*dt;emPos[i*3]+=e.x*dt;emPos[i*3+1]+=e.y*dt;emPos[i*3+2]+=e.z*dt;if(emPos[i*3+1]<feetY){emPos[i*3+1]=feetY;e.y*=-.25}}else emPos[i*3+1]=-99}
+    emGeo.attributes.position.needsUpdate=true;emMat.opacity=Math.min(1,burn*1.2);
+    /* ground glow + dust ring */
+    groundGlow.position.set(0,feetY+.02,0);groundGlow.scale.set(rexW*(1.6-1.0*fe),rexH*.3*(1.2-.8*fe),1);groundGlow.material.opacity=burn*.8*(1-fe*.65);
+    if(burn>.05&&fe<.9)shake=Math.max(shake,.18*burn*(1-fe));
+    if(dustT>=0){dustT+=dt*1.1;floorRing.position.set(0,feetY+.02,0);floorRing.scale.setScalar(.2+dustT*rexH*1.9);floorRing.material.opacity=Math.max(0,.75-dustT*.8);if(dustT>1)dustT=-1}
     renderer.toneMappingExposure=.95+flashA*.9;
     const sc=scanOn?1:0;scanU.uAmt.value+=((scanOn?Math.min(1,scanT*1.4)*(.88+.12*Math.sin(t*14)):0)-scanU.uAmt.value)*.15;
     scanU.uLine.value=feetY+Math.min(scanT/1.0,1.25)*rexH*.9;scanU.uTime.value=t}
