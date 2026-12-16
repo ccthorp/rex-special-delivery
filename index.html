@@ -86,7 +86,7 @@
 
 <div class="hud" id="hudTL">UNIT <b>METAL GEAR REX</b><br>CLASS <b>CHOGOKIN</b><br>STATUS <b id="stat" class="blink">STANDBY</b></div>
 <div class="hud" id="hudTR">HANGAR <b>07</b><br>WX <b id="wx">STORM</b><br>LINK <b>SECURE</b></div>
-<div id="hint">Drag to orbit, even overhead &middot; tap him &middot; pinch to zoom</div>
+<div id="hint">Drag to orbit &middot; drag down to look from above &middot; tap him &middot; pinch to zoom</div>
 
 <div id="hotspots"></div>
 <div id="card"><h3 id="cardT"></h3><p id="cardP"></p><div class="x"><button class="btn" id="cardX">CLOSE</button></div></div>
@@ -95,6 +95,7 @@
   <button class="btn fire" id="bFire">&#128165; Open fire</button>
   <button class="btn boost pulse" id="bBoost">&#128640; Boosters</button>
   <button class="btn" id="bStomp">&#129430; Stomp</button>
+  <button class="btn" id="bView">&#8645; Bird's-eye</button>
   <button class="btn nvb" id="bNV">&#9681; Night vision</button>
   <button class="btn" id="bScan">&#9678; Scan</button>
   <button class="btn" id="bHoliday">&#10052; Holiday mode</button>
@@ -537,6 +538,16 @@ const shadowP=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),ne
 const thrustL=new THREE.PointLight(0xff8a30,0,40,2);scene.add(thrustL);
 const dust=[];const dustTex=glowTex('rgba(210,200,185,.55)','rgba(210,200,185,0)');
 for(let i=0;i<34;i++){const m=new THREE.SpriteMaterial({map:dustTex,transparent:true,opacity:0,depthWrite:false,fog:false});const sp=new THREE.Sprite(m);sp.visible=false;scene.add(sp);dust.push({sp,l:0,v:new THREE.Vector3(),a:0})}
+
+const gPlumeS=glowTex('rgba(255,255,255,1)','rgba(225,238,255,0)'),gGlowS=glowTex('rgba(235,245,255,.9)','rgba(200,225,255,0)'),dustTexS=glowTex('rgba(244,248,255,.7)','rgba(244,248,255,0)');
+const gGlowF=groundGlow.material.map;let snowBoost=false;
+function applySnowBoost(sb){
+  flames.forEach(arr=>arr.forEach((sp,i)=>{const m=sp.material;m.map=sb?gPlumeS:gFlame;m.blending=sb?THREE.NormalBlending:THREE.AdditiveBlending;sb?m.color.setHSL(.58,.25,1-i*.02):m.color.setHSL(.13-i*.013,1,.58);m.needsUpdate=true}));
+  groundGlow.material.map=sb?gGlowS:gGlowF;groundGlow.material.needsUpdate=true;
+  emMat.color.setHex(sb?0xffffff:0xffa040);emMat.blending=sb?THREE.NormalBlending:THREE.AdditiveBlending;emMat.size=sb?.17:.11;emMat.needsUpdate=true;
+  thrustL.color.setHex(sb?0xbcd8ff:0xff8a30);
+  dust.forEach(d=>{d.sp.material.map=sb?dustTexS:dustTex;d.sp.material.needsUpdate=true});
+}
 let dustAcc=0;
 const TN=26,tracers=[];
 for(let i=0;i<TN;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:beamTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,color:0xffe0a0,opacity:0,side:THREE.DoubleSide}));m.visible=false;scene.add(m);tracers.push({m,l:0,p:new THREE.Vector3(),d:new THREE.Vector3()})}
@@ -616,7 +627,7 @@ canvas.addEventListener('pointermove',e=>{
   if(dragging&&modelOn){const dx=e.clientX-lx;spin+=dx*.008;spinV=dx*.008;spinIdle=0;pitchT+=(e.clientY-ly)*.0065;lx=e.clientX;ly=e.clientY}
   else if(dragging){yawT-=(e.clientX-lx)*.004;pitchT+=(e.clientY-ly)*.0025;lx=e.clientX;ly=e.clientY}
   else if(e.pointerType==='mouse'&&!modelOn){yawT=-((e.clientX/innerWidth)-.5)*.5;pitchT=((e.clientY/innerHeight)-.5)*.18}
-  yawT=THREE.MathUtils.clamp(yawT,-.42,.42);pitchT=THREE.MathUtils.clamp(pitchT,modelOn?-.02:-.12,modelOn?1.48:.16);
+  yawT=THREE.MathUtils.clamp(yawT,-.42,.42);pitchT=THREE.MathUtils.clamp(pitchT,modelOn?-.02:-.12,modelOn?1.3:.16);
 });
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomT=THREE.MathUtils.clamp(zoomT*(1+e.deltaY*.001),.55,1.5)},{passive:false});
 const ptrs=new Map();let pinch0=0,zoom0=1;
@@ -630,7 +641,7 @@ canvas.addEventListener('pointerup',e=>{dragging=false;if(modelOn&&performance.n
   if(online&&Math.hypot(e.clientX-downX,e.clientY-downY)<8&&performance.now()-downT<400){initAudio();if(hitModel(e.clientX,e.clientY))reactTap();else laser(.85+Math.random()*.5)}});
 function enableGyro(){
   const attach=()=>addEventListener('deviceorientation',e=>{if(e.gamma==null)return;
-    if(!gyro)gyro={g:e.gamma,b:e.beta};yawT=THREE.MathUtils.clamp(-(e.gamma-gyro.g)*.012,-.42,.42);pitchT=THREE.MathUtils.clamp((e.beta-gyro.b)*.006,-.12,.16)});
+    if(!gyro)gyro={g:e.gamma,b:e.beta};if(modelOn)return;yawT=THREE.MathUtils.clamp(-(e.gamma-gyro.g)*.012,-.42,.42);pitchT=THREE.MathUtils.clamp((e.beta-gyro.b)*.006,-.12,.16)});
   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
     DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')attach()}).catch(()=>{});
   }else if('ondeviceorientation' in window&&matchMedia('(pointer:coarse)').matches)attach();
@@ -718,6 +729,7 @@ function boostToggle(){
   },delay);
 }
 function stomp(){if(!online||!modelOn||stompT>=0||flyT)return;initAudio();leaveHoliday();stompT=0;hydraulic(.5);$('#stat').textContent='STOMP';setTimeout(()=>{$('#stat').textContent='ONLINE'},1200)}
+let viewI=0;$('#bView').onclick=()=>{if(!modelOn)return;viewI=(viewI+1)%3;pitchT=[.14,.72,1.3][viewI];spinIdle=0;beep(viewI?520:380,.08,.12)};
 $('#bNV').onclick=()=>{initAudio();nv=!nv;document.body.classList.toggle('nv',nv);$('#bNV').classList.toggle('on',nv);nvSnd(nv);$('#stat').textContent=nv?'NIGHT VISION':(flyT?'AIRBORNE':'ONLINE')};
 $('#bBoost').onclick=boostToggle;$('#bStomp').onclick=stomp;
 document.addEventListener('keydown',e=>{if(e.code==='KeyB')boostToggle();if(e.code==='KeyS')stomp();if(e.code==='KeyL'&&online&&!holiday){initAudio();bolt()}if(e.code==='KeyN')$('#bNV').click()});
@@ -787,14 +799,14 @@ function frame(){
     else{shadow.scale.set(rexW*.9*(1-.35*fe),rexH*.16*(1-.35*fe),1);shadow.material.opacity=.95-.55*fe}
     /* orbit camera around Rex and the hangar; it rises with him on boosters */
     if(HG){const A=-spin+yaw*1.3,camUp=lift*.6;
-      const el=THREE.MathUtils.clamp(pitch,-.02,1.48),ce=Math.cos(el),ty=camUp*.95;
+      const el=THREE.MathUtils.clamp(pitch,-.02,1.3),ce=Math.cos(el),ty=camUp*.95;
       cam.position.set(Math.sin(A)*RR*ce+sx,ty+Math.sin(el)*RR+sy,Math.cos(A)*RR*ce);
       if(cam.position.y<feetY+.5)cam.position.y=feetY+.5;   /* never below the floor */
       cam.lookAt(0,ty,0);cam.updateMatrixWorld();
       holK+=((holiday?1:0)-holK)*Math.min(1,dt*2.5);
       rimCg.color.copy(rimBlue).lerp(rimGreen,holK);
       HG.update(dt,t,{holiday:holK,lightning:lightningA,activity:burn+(mgOn?1:0)});
-      thrustL.position.set(0,rexM.position.y+mHc*.05,0);thrustL.intensity=burn*900*(1-.45*fe)*(.85+.15*Math.random());
+      thrustL.position.set(0,rexM.position.y+mHc*.05,0);thrustL.intensity=burn*(snowBoost?420:900)*(1-.45*fe)*(.85+.15*Math.random());
       if(thr)setThrust(burn*(flyT?1:.65));
       /* dust billowing out from under the thrusters */
       if(burn>.05&&fe<.85){dustAcc+=dt*(16*burn);while(dustAcc>1){dustAcc--;const d=dust.find(q=>q.l<=0);if(!d)break;const a=Math.random()*6.283,r=mHc*.15;d.l=d.a=1.5+Math.random()*.8;d.sp0=mHc*(.35+Math.random()*.3);d.sp.position.set(Math.cos(a)*r,feetY+.15,Math.sin(a)*r);d.v.set(Math.cos(a)*mHc*(.55+Math.random()*.6),mHc*.08,Math.sin(a)*mHc*(.55+Math.random()*.6));d.sp.visible=true}}
@@ -803,6 +815,7 @@ function frame(){
       /* tracers */
       tracers.forEach(q=>{if(q.l<=0){q.m.visible=false;return}q.l-=dt;const age=.8-q.l,head=_c.copy(q.p).addScaledVector(q.d,age*90);q.m.visible=true;axisBillboard(q.m,head.clone(),q.d,mHc*1.3,mHc*.07);q.m.material.opacity=Math.min(1,q.l*5)});
     }
+    {const sb=!!(HG&&holiday);if(sb!==snowBoost){snowBoost=sb;applySnowBoost(sb)}}
     /* flames */
     THRUST.forEach((a,ti)=>{const base=mSpin.localToWorld(a.clone());flames[ti].forEach((sp,i)=>{
       const on=burn>.02;sp.visible=on;if(!on)return;
