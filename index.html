@@ -773,7 +773,7 @@ function frame(){
   const yawPrev=yaw;yaw+=(yawT+Math.sin(t*.35)*.04*idle-yaw)*.06;setServo(Math.abs(yaw-yawPrev)*dtScale(dt));pitch+=(pitchT+Math.sin(t*.27)*.012*idle-pitch)*.06;
   const sx=(Math.random()-.5)*shake*.18,sy=(Math.random()-.5)*shake*.18;
   zoom+=(zoomT-zoom)*.1;
-  if(modelOn){if(!dragging){if(online)spinIdle+=dt;spinV*=.94;spin+=spinV;if(spinIdle>3.5)spin+=dt*(scanOn?.12:.35)*Math.min(1,(spinIdle-3.5)/2)}}
+  if(modelOn){if(!dragging){if(online)spinIdle+=dt;spinV*=.94;spin+=spinV;if(spinIdle>3.5)spin+=dt*(scanOn?.07:.12)*Math.min(1,(spinIdle-3.5)/2)}}
   const RR=R*zoom;
   if(!modelOn){cam.position.set(Math.sin(yaw)*RR+sx,pitch*RR*.55+sy,Math.cos(yaw)*RR);cam.lookAt(0,pitch*.4,0)}
   if(!modelOn){rex.rotation.y=yaw*.75;refl.rotation.y=yaw*.75;scan.rotation.y=yaw*.75}
